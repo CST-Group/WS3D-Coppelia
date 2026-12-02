@@ -88,6 +88,7 @@ public class Constants {
             + "\n"
             + "from math import sqrt, floor\n"
             + "import colorsys\n"
+            + "import base64\n"
             + "\n"
             + "agent_handle = %d\n"
             + "target_handle = %d\n"
@@ -222,7 +223,17 @@ public class Constants {
             + "    fuel = sim.getFloatSignal(fuel_id)\n"
             + "    new_fuel = 1000.1 if (fuel + energy) > 1000 else (fuel + energy)\n"
             + "    sim.setFloatSignal(fuel_id, new_fuel)\n"
-            + "    return 1\n";
+            + "    return 1\n"
+            + "\n"
+            + "def get_camera_image():\n"
+            + "    camHandle = sim.getObject('./agent_camera', {'noError': True})\n"
+            + "    if camHandle == -1:\n"
+            + "        camHandle = sim.getObject('./Vision_sensor[1]', {'noError': True})\n"
+            + "    if camHandle == -1:\n"
+            + "        return 0, 0, ''\n"
+            + "    img, res = sim.getVisionSensorImg(camHandle)\n"
+            + "    b64 = base64.b64encode(img).decode('utf-8')\n"
+            + "    return res[0], res[1], b64\n";
 
     public static double THING_OCCUPANCY_RADIUS = 0.15;
     public static double AGENT_OCCUPANCY_RADIUS = 0.25;

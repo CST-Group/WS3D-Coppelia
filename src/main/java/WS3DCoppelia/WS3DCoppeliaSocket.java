@@ -252,10 +252,20 @@ public class WS3DCoppeliaSocket {
             ProcessNewJewelsInBatch(st);
         } else if (command.equalsIgnoreCase("cage")) {
             ProcessNewCage(st);
+        }  else if (command.equalsIgnoreCase("getimage")) {
+            ProcessGetCameraImage(st);
         } else {
             getOutBuffer().append(Constants.ERROR_CODE + " ... Cannot understand " + command);
         }
         return getOutBuffer().toString();
+    }
+    
+    void ProcessGetCameraImage(StringTokenizer st) {
+        Creature c = getCreatureFromID(st);
+        if (c == null) return;
+
+        String imgData = c.getCameraImage();
+        getOutBuffer().append(imgData);
     }
 
     private void ProcessGenLeaflet(StringTokenizer st) {
@@ -745,7 +755,7 @@ public class WS3DCoppeliaSocket {
     void ProcessInitialEnvironmentParameters(StringTokenizer st) {
 
         int width, height;
-        String w, h, pathToFloorTexture;
+        String w, h, pathToFloorTexture = "";
         if (st.hasMoreTokens()) {
             w = st.nextToken();
             width = Integer.parseInt(w);

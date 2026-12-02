@@ -18,6 +18,10 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.Base64;
+import javax.imageio.ImageIO;
 
 /**
  * Class that encapsulate the agent information and its available actions.
@@ -54,6 +58,7 @@ public class Creature extends Identifiable {
     private boolean remove = false;
     public boolean removed = false;
 
+    private volatile String latestImageBase64 = "0 0 ";
     /**
      * @param sim_   The CoppeliaSim api connector.
      * @param x      Initial x coordinate.
@@ -104,7 +109,10 @@ public class Creature extends Identifiable {
     }
     private void init() {
         try {
-            agentHandle = sim.loadModel(System.getProperty("user.dir") + "/agent_model.ttm");
+            String modelPath = System.getProperty("user.dir") + "/agent_model.ttm";
+            System.out.println("Carregando modelo de: " + modelPath);
+            agentHandle = sim.loadModel(modelPath);
+            //agentHandle = sim.loadModel(System.getProperty("user.dir") + "/agent_model.ttm");
 
             Object[] response = sim.callScriptFunction("init_agent", worldScript, agentHandle, getId(), pos, ori, Constants.BASE_SCRIPT, color.rgb(), isNPC ? "True" : "False");
             agentScript = (long) response[0];
@@ -206,6 +214,41 @@ public class Creature extends Identifiable {
                     synchronized (thingsInVision) {
                         thingsInVision.clear();
                         thingsInVision.addAll(thingsSeen);
+                    }
+                    try {
+                        Object[] camResp = sim.callScriptFunction("get_camera_image", agentScript);
+                        if (camResp != null && camResp.length > 0) {
+                            List<Object> data = (camResp[0] instanceof List)
+                                    ? (List<Object>) camResp[0]
+                                    : Arrays.asList(camResp);
+
+                            if (data.size() >= 3) {
+                                int width = ((Number) data.get(0)).intValue();
+                                int height = ((Number) data.get(1)).intValue();
+                                String rawB64 = String.valueOf(data.get(2));
+
+                                if (width > 0 && height > 0 && !rawB64.isEmpty()) {
+                                    byte[] rawRgb = Base64.getDecoder().decode(rawB64);
+                                    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
+                                    for (int y = 0; y < height; y++) {
+                                        for (int x = 0; x < width; x++) {
+                                            int srcIdx = ((height - 1 - y) * width + x) * 3;
+                                            int r = rawRgb[srcIdx] & 0xFF;
+                                            int g = rawRgb[srcIdx + 1] & 0xFF;
+                                            int b = rawRgb[srcIdx + 2] & 0xFF;
+                                            image.setRGB(x, y, (r << 16) | (g << 8) | b);
+                                        }
+                                    }
+                                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                    ImageIO.write(image, "jpg", baos);
+                                    latestImageBase64 = width + " " + height + " " + Base64.getEncoder().encodeToString(baos.toByteArray());
+                                } else {
+                                    System.out.println("Camera retornou vazio: width=" + width + " height=" + height);
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        Logger.getLogger(Creature.class.getName()).log(Level.WARNING, "Erro ao atualizar frame da camera", e);
                     }
                 }
             } catch (CborException ex) {
@@ -718,6 +761,10 @@ public class Creature extends Identifiable {
 
     public int ifHasActiveLeaflet() {
         return getActiveLeaflets().isEmpty() ? 0 : 1;
+    }
+    
+    public String getCameraImage() {
+        return latestImageBase64;
     }
 
 }
